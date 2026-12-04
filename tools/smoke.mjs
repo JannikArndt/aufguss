@@ -580,20 +580,10 @@ ok('done: the row names the theme and the oils',
   main.go('#/');
 }
 
-/* Picking an oil is two steps now, and the second one is optional. Step one
-   is the plant — "Minze" is enough. Step two, if you care, is a variety and a
-   supplier as chips under the oil in its Kugel; tapping an active chip puts it
-   back to just the plant. Nobody is ever made to choose a bottle.
-
-   The chips are one unlabelled row: varieties first, then a thin rule, then
-   the ranges. No headings over them, because which oil it is matters and where
-   it was bought mostly does not. */
-function chipRows() {
-  const box = findAll('.setchips', $('entryBody'))[0];
-  return box ? [...box.childNodes].filter((n) => (n.className || '').includes('chiprow')) : [];
-}
-const varietyChips = () => { const r = chipRows(); return r[0] ? [...r[0].childNodes] : []; };
-const supplierChips = () => { const r = chipRows(); return r[1] ? [...r[1].childNodes] : []; };
+/* Picking an oil is one step: the plant. "Minze" is enough, and nothing is
+   offered under it afterwards — no variety chips, no supplier chips, no
+   second line — because nobody ever tapped them and every one of them pushed
+   the rest of the screen down. Nobody is ever made to choose a bottle. */
 {
   main.go('#/neu');
   const box = findAll('input', $('entryBody')).filter((n) => n.type === 'search').pop();
@@ -607,28 +597,13 @@ const supplierChips = () => { const r = chipRows(); return r[1] ? [...r[1].child
   findAll('.ac-item', $('entryBody'))[0].click();
 
   eq('pick: one oil is in the Kugel', findAll('.setrow', $('entryBody')).length, 1);
-
-  const variants = varietyChips();
-  eq('pick: its varieties sit under it, not in its name', variants.length, 5);
-  ok('pick: with no heading over them, and the ranges beside them',
-    !$('entryBody').textContent.includes('Variante') && supplierChips().length === 2);
-  ok('pick: and no bottle was chosen for you',
-    findAll('.setrow', $('entryBody'))[0].textContent.includes('Minze'));
-
-  const chinese = varietyChips().find((c) => c.textContent === 'Chinesisch');
-  chinese.click();
-  {
-    const rows = findAll('.setrow', $('entryBody'));
-    ok('pick: tapping a variety narrows it to that bottle',
-      rows[0].textContent.includes('Chinesisch'));
-    const on = varietyChips().filter((c) => c.className.includes('on'));
-    eq('pick: and only that chip is active', on.length, 1);
-  }
-  varietyChips().find((c) => c.textContent === 'Chinesisch').click();
-  {
-    const on = varietyChips().filter((c) => c.className.includes('on'));
-    eq('pick: tapping it again goes back to just the plant', on.length, 0);
-  }
+  eq('pick: and nothing to choose under it', findAll('.chiprow', $('entryBody')).length, 0);
+  const row = findAll('.setrow', $('entryBody'))[0];
+  eq('pick: the row is just the name',
+    findAll('.tiny', row).length + findAll('.lat', row).length, 0);
+  ok('pick: and no bottle was chosen for you', row.textContent.includes('Minze'));
+  eq('pick: the field is empty again for the next oil',
+    findAll('input', $('entryBody')).filter((n) => n.type === 'search')[0].value || '', '');
   main.go('#/');
 }
 
@@ -681,8 +656,6 @@ const supplierChips = () => { const r = chipRows(); return r[1] ? [...r[1].child
   main.go('#/e/smoke-old-entry');
   ok('old entry: it still names the exact bottle it recorded',
     findAll('.setrow', $('entryBody'))[0].textContent.includes('Chinesisch'));
-  ok('old entry: and the variety chip reads as chosen',
-    varietyChips().some((c) => c.textContent === 'Chinesisch' && c.className.includes('on')));
   /* Opening one does not rewrite it — reading is not editing. The new shape is
      written the first time something actually changes, and the bottle is kept
      beside the plant rather than replaced by it. */

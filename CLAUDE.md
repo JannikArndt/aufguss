@@ -254,7 +254,7 @@ knows there are three.
   is the plant's value. Two state different ones → the field comes back empty
   and a `split` records every bottle's answer, the silent ones included and
   marked as silent. Aromen calls Kampfer a Kopfnote and RBM calls it Herz, so
-  `art:kampfer` has no note at all until a chip resolves it, and lands where a
+  `art:kampfer` has no note at all, and lands where a
   note-less oil already lands: poured last, counted as *ohne Note*. Never
   average, never take a majority, never let the longer range win, and never let
   a range that says nothing erase what another range does say. In a `split` row
@@ -266,7 +266,9 @@ knows there are three.
   nothing and writes nothing back: an answer comes off a supplier's page and
   lands in `src/data/` with its `sources/` line.
 - **An Aufguss records `oilId` and an optional `bottleId`.** `oilId` is the
-  plant; `bottleId` is empty until a chip narrows it. Entries written before
+  plant; `bottleId` is empty unless the entry names one bottle — the editor
+  no longer offers variety or supplier chips (0.9.5: nobody tapped them, and
+  they made the screen jump), so new entries record the plant alone. Entries written before
   the plant layer hold a bottle id in `oilId` and are migrated on the first
   edit, never on merely opening one — reading is not editing. `byId()` still
   resolves a bottle id to that bottle, which is what stops an oil vanishing out
