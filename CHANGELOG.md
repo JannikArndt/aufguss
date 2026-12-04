@@ -7,6 +7,16 @@ cache-first, so the change lands on the next cold start, unless it is taken
 early from Mehr → **Update jetzt laden**. Mehr also shows the last few
 entries below this list in short; this file is the whole history.
 
+## 0.9.5 — 2026-12-04
+
+- **Entering oils no longer jumps.** The variety and supplier chips under
+  each oil in a Kugel are gone (they were never used and each pick added two
+  rows of them), and a set row is one line: the name, without the botanical
+  name or supplier list. The bottle line still shows for entries that already
+  record a `bottleId`. Picking an oil keeps the pane's scroll position and
+  puts the cursor back in that Kugel's search field, so the keyboard stays up
+  for the next oil. Suggestions still add without opening the keyboard.
+
 ## 0.9.4 — 2026-10-26
 
 - **The Home Screen icon is full bleed.** `icon.png` had rounded corners

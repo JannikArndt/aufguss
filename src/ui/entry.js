@@ -16,7 +16,7 @@ import { byId, search, why, customOil, invalidate, noteName, families, plantOf, 
 import { THEMES, INTENSITIES } from '../data/themes.js';
 import { pourOrder, leadNote } from '../core/blend.js';
 import { suggest, history } from '../core/suggest.js';
-import { oilRow, autocomplete, field, card, kellenOf, kellenIcon, noteGlyph, chipRow } from './parts.js';
+import { oilRow, autocomplete, field, card, kellenOf, kellenIcon, noteGlyph } from './parts.js';
 
 var entry = null;      /* the one being edited */
 var isNew = false;
@@ -69,15 +69,15 @@ function normaliseOils() {
   entry.oils = entry.oils.map(migratedOilRef);
 }
 
-/* The oil this line of the set actually means: the chosen bottle when chips
-   have narrowed one, the plant (or the ungrouped oil, Mischung, own: oil)
+/* The oil this line of the set actually means: the recorded bottle when the
+   Aufguss names one, the plant (or the ungrouped oil, Mischung, own: oil)
    otherwise. Everything downstream — the pour order, the suggestions — reads
    this and never the bare plant, so a plant whose bottles disagree on note
-   correctly lands in "ohne Note" until a chip resolves it. */
+   correctly lands in "ohne Note". */
 function effectiveOil(x) { return byId(x.bottleId || x.oilId); }
 
 /* The plant behind an entry's oil, or null when there is none — an ungrouped
-   oil, a Mischung and an own: oil never get chips. */
+   oil, a Mischung and an own: oil have none. */
 function plantFor(oilId) {
   var p = byId(oilId);
   return (p && p.isPlant) ? p : null;
@@ -110,8 +110,13 @@ function save() {
   Store.putEntry(entry);
 }
 
-function render() {
+/* Rebuilding the screen must not move it. Picking an oil used to clear the
+   pane, which snapped it back to the top and took the keyboard away, so the
+   next oil started with a scroll and a tap. The pane's scroll is put back,
+   and `focusRound` hands the cursor back to that Kugel's search field. */
+function render(focusRound) {
   var body = $('entryBody');
+  var keep = body.scrollTop || 0;
   clear(body);
   $('entryTitle').textContent = entry.theme || (isNew ? 'Neuer Aufguss' : 'Aufguss');
   var oils = entry.oils.map(effectiveOil).filter(Boolean);
@@ -121,6 +126,11 @@ function render() {
   body.appendChild(oilsCard());
   if (oils.length < 6) body.appendChild(suggestCard(oils));
   body.appendChild(notesCard());
+  body.scrollTop = keep;
+  if (focusRound) {
+    var box = $('oilSearch' + focusRound);
+    if (box) box.focus();
+  }
 
   var foot = $('entryFoot');
   clear(foot);
@@ -315,14 +325,13 @@ function roundBlock(r) {
   var rows = el('div');
   ordered.forEach(function (p) {
     rows.appendChild(setRow(p.x, p.oil));
-    var chips = chipsFor(p.x);
-    if (chips) rows.appendChild(chips);
   });
 
   var input = el('input');
   input.type = 'search';
   input.placeholder = items.length ? 'Öl hinzufügen' : 'Öl suchen — Name, Latein, Duftgruppe';
   input.autocomplete = 'off';
+  input.id = 'oilSearch' + r;
   var oilAc = autocomplete(input, {
     find: function (q) {
       var hits = search(q, { limit: 12, exclude: chosenIds(r) });
@@ -334,9 +343,9 @@ function roundBlock(r) {
       return rows;
     },
     onPick: function (v) {
-      if (v.newOil) { addCustom(v.newOil, r); return; }
-      addOil(v.id, r);
       input.value = '';
+      if (v.newOil) { addCustom(v.newOil, r); return; }
+      addOil(v.id, r, true);
     },
   });
 
@@ -405,7 +414,6 @@ function setRow(x, oil) {
   open.type = 'button';
   open.style.cssText = 'background:none;border:0;text-align:left;padding:0;color:inherit;font:inherit;min-width:0';
   open.appendChild(el('span', 'name', plant ? plant.de : oil.de));
-  if (oil.latin) open.appendChild(el('div', 'lat', oil.latin));
   var detail = rowDetail(x, oil, plant);
   if (detail) open.appendChild(el('div', 'tiny', detail));
   open.addEventListener('click', function () {
@@ -415,26 +423,15 @@ function setRow(x, oil) {
   return el('div', 'setrow' + (n ? ' n-' + n : ''), [glyph, open, drop]);
 }
 
-/* The line under the oil's name. An ungrouped oil, a Mischung or an own: oil
-   keeps exactly what it always showed — family and what it is good for. A
-   plant says who it can be bought from when nothing has narrowed it yet, or
-   the chosen bottle's supplier and variety once a chip has; and when the
-   bottles disagree on note or family and nothing has resolved that yet, it
-   says so in a plain sentence rather than leaving a silent gap. */
+/* The line under the oil's name, and usually there is none: one line per oil
+   keeps a Kugel the same height whatever is on it. It appears only where an
+   Aufguss already names one exact bottle — written before plants existed, or
+   narrowed on purpose — so that bottle never silently turns into its plant. */
 function rowDetail(x, oil, plant) {
-  if (!plant) {
-    return [oil.familyDe, (oil.goodDe && oil.goodDe.length) ? oil.goodDe.slice(0, 2).join(', ') : null]
-      .filter(Boolean).join(' · ');
-  }
-  if (x.bottleId) {
-    var vid = bottleVariantId(oil, plant);
-    var vlabel = vid ? capitalised(variantLabel(plant, vid) || '') : null;
-    return [oil.supplier, vlabel].filter(Boolean).join(' · ');
-  }
-  var bits = [plant.suppliers.join(', ')];
-  if (plant.split && plant.split.note) bits.push('Note je nach Anbieter unterschiedlich');
-  else if (plant.split && plant.split.family) bits.push('Duftgruppe je nach Anbieter unterschiedlich');
-  return bits.filter(Boolean).join(' · ');
+  if (!plant || !x.bottleId) return '';
+  var vid = bottleVariantId(oil, plant);
+  var vlabel = vid ? capitalised(variantLabel(plant, vid) || '') : null;
+  return [oil.supplier, vlabel].filter(Boolean).join(' · ');
 }
 function variantLabel(plant, id) {
   for (var i = 0; i < plant.variants.length; i++) if (plant.variants[i].id === id) return plant.variants[i].label;
@@ -446,77 +443,9 @@ function bottleVariantId(bottle, plant) {
   return null;
 }
 
-/* Sorte and Anbieter, under the row — never required, so a fresh pick always
-   shows a plant with no chip lit. A chip is on exactly when the bottle
-   currently chosen carries it; tapping an on chip clears bottleId back to ''
-   (tapping an active chip simply deselects it), and tapping an off one narrows
-   to the first bottle that carries it, keeping whatever the other chip already
-   chose when a bottle exists for both.
-
-   Two lines, no labels over them: what the oil is on the first — Italien, rot,
-   Bio — and who sells it on the second. Different questions, so different
-   lines; headings over them would only repeat what the words already say. */
-function chipsFor(x) {
-  var plant = plantFor(x.oilId);
-  if (!plant) return null;
-  var bottle = x.bottleId ? byId(x.bottleId) : null;
-  var kids = [];
-  if (plant.variants.length) {
-    kids.push(chipRow(null, plant.variants.map(function (v) {
-      return { id: v.id, label: capitalised(v.label) };
-    }), function (id) { return !!bottle && variantIds(bottle).indexOf(id) >= 0; },
-      function (id) { toggleVariant(x, plant, id); }));
-  }
-  if (plant.suppliers.length >= 2) {
-    kids.push(chipRow(null, plant.suppliers.map(function (s) { return { id: s, label: s }; }),
-      function (id) { return !!bottle && bottle.supplier === id; },
-      function (id) { toggleSupplier(x, plant, id); }));
-  }
-  if (!kids.length) return null;
-  return el('div', 'setchips', kids);
-}
-
-/* Every value one bottle answers to as a variety — only what it declares,
-   which is exactly what catalog.js built the chips out of, so a chip and the
-   bottle behind it can never disagree. */
+/* Every value one bottle answers to as a variety. */
 function variantIds(bottle) {
   return varietyOf(bottle).map(function (v) { return v.id; });
-}
-
-function toggleVariant(x, plant, id) {
-  var bottle = x.bottleId ? byId(x.bottleId) : null;
-  if (bottle && variantIds(bottle).indexOf(id) >= 0) { x.bottleId = ''; save(); render(); return; }
-  var picked = pickBottle(plant, id, bottle ? bottle.supplier : null);
-  x.bottleId = picked ? picked.id : '';
-  save(); render();
-}
-function toggleSupplier(x, plant, id) {
-  var bottle = x.bottleId ? byId(x.bottleId) : null;
-  if (bottle && bottle.supplier === id) { x.bottleId = ''; save(); render(); return; }
-  var picked = pickBottle(plant, bottle ? bottleVariantId(bottle, plant) : null, id);
-  x.bottleId = picked ? picked.id : '';
-  save(); render();
-}
-/* The first bottle carrying both wants, falling back to just the one that was
-   actually tapped when no bottle carries both — a plant's bottles do not
-   always cover every variety/supplier pair. */
-function pickBottle(plant, wantVariant, wantSupplier) {
-  var i;
-  function fits(b, variant, supplier) {
-    if (variant && variantIds(b).indexOf(variant) < 0) return false;
-    if (supplier && b.supplier !== supplier) return false;
-    return true;
-  }
-  if (wantVariant && wantSupplier) {
-    for (i = 0; i < plant.bottles.length; i++) if (fits(plant.bottles[i], wantVariant, wantSupplier)) return plant.bottles[i];
-  }
-  if (wantVariant) {
-    for (i = 0; i < plant.bottles.length; i++) if (fits(plant.bottles[i], wantVariant, null)) return plant.bottles[i];
-  }
-  if (wantSupplier) {
-    for (i = 0; i < plant.bottles.length; i++) if (fits(plant.bottles[i], null, wantSupplier)) return plant.bottles[i];
-  }
-  return null;
 }
 
 function famDe(id) {
@@ -525,7 +454,7 @@ function famDe(id) {
   return id;
 }
 
-function addOil(id, round) {
+function addOil(id, round, keepTyping) {
   var r = round || 1;
   /* Twice on the same ball is a slip; the same oil on the next Kugel is the
      usual thing, so only this round's oils count as already there. */
@@ -533,14 +462,14 @@ function addOil(id, round) {
     if (entry.oils[i].oilId === id && entry.oils[i].round === r) return;
   }
   entry.oils.push({ oilId: id, bottleId: '', ml: Store.prefs().defaultMl, round: r });
-  save(); render();
+  save(); render(keepTyping ? r : 0);
 }
 
 function addCustom(name, round) {
   var oil = customOil(name);
   Store.putCustomOil(oil);
   invalidate();
-  addOil(oil.id, round);
+  addOil(oil.id, round, true);
   notice('„' + name + '“ angelegt. Duftgruppe und Note kannst du unter Öle ergänzen.');
 }
 

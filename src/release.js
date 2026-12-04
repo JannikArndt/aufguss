@@ -9,6 +9,11 @@
 
    Write each note for someone who has never read the code. */
 export var RELEASES = [
+  { v: '0.9.5', date: '2026-12-04',
+    text: 'Öle eintragen geht schneller: Unter einem Öl stehen keine Sorten ' +
+          'und Anbieter mehr zur Auswahl, jede Zeile ist nur noch der Name. ' +
+          'Nach dem Auswählen bleibt der Bildschirm, wo er war, und das ' +
+          'Suchfeld bleibt offen für das nächste Öl.' },
   { v: '0.9.4', date: '2026-10-26',
     text: 'Das Icon auf dem Home-Bildschirm füllt jetzt die ganze Kachel aus: ' +
           'dieselbe Kelle mit Dampf, aber ohne die weißen Ecken. Um es zu ' +

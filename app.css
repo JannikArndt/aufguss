@@ -303,9 +303,6 @@ textarea { min-height: 84px; resize: vertical; }
    spent more of a phone screen asking than either question is worth. A chip
    that is lit says what was chosen, and a line with nothing lit is a question
    nobody has to answer. */
-.setchips { margin: -4px 0 10px 34px; display: flex; flex-direction: column; gap: 4px; }
-.setchips .chiprow { flex-wrap: wrap; overflow-x: visible; margin-right: 0; padding-bottom: 0; }
-.setchips .chip { font-size: 12.5px; padding: 5px 10px; min-height: 30px; }
 
 /* ── Autocomplete ──────────────────────────────────────────────────────── */
 .ac { position: relative; }
